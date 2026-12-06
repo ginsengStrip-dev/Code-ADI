@@ -46,9 +46,12 @@ python -m speech_classifier --model logmel-cnn --data-dir .\dataset
 To use separate split paths instead:
 
 ```powershell
-python -m speech_classifier --model mfcc-cnn-bilstm `
-  --train-dir .\dataset\train --val-dir .\dataset\val --test-dir .\dataset\test `
-  --epochs 30 --batch-size 32 --learning-rate 0.001
+!python3 -m speech_classifier --model logmel-cnn \
+  --data-dir dataset \
+  --output-dir logmel-cnn-results \
+  --epochs 30 \
+  --batch-size 32 \
+  --learning-rate 0.001
 ```
 
 Run `python -m speech_classifier --help` to see feature, optimization, model-size, and device options. Common options include `--duration`, `--sample-rate`, `--n-mels`, `--n-mfcc`, `--lstm-hidden`, `--lstm-layers`, `--class-weights`, `--num-workers`, `--no-spec-augment`, and `--no-waveform-augmentation`. Use `--device cpu` or `--device cuda` to select a device explicitly; `auto` chooses CUDA when available.
