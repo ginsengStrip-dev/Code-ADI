@@ -4,13 +4,14 @@ import json
 import random
 from dataclasses import asdict
 from pathlib import Path
-from typing import Dict
+from typing import Dict, Optional
 
 import numpy as np
 import torch
 import torch.nn as nn
 import torch.optim as optim
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix, f1_score
+from tqdm.auto import tqdm
 
 from .config import FeatureConfig, ModelConfig, TrainConfig
 from .data import SpeechFolderDataset, make_loader
@@ -34,7 +35,16 @@ def resolve_device(device_name: str) -> torch.device:
     return device
 
 
-def _run_epoch(model, loader, criterion, device, optimizer=None, scheduler=None, gradient_clip=1.0):
+def _run_epoch(
+    model,
+    loader,
+    criterion,
+    device,
+    optimizer=None,
+    scheduler=None,
+    gradient_clip=1.0,
+    progress_desc: Optional[str] = None,
+):
     training = optimizer is not None
     model.train(training)
     total_loss = 0.0
@@ -42,7 +52,8 @@ def _run_epoch(model, loader, criterion, device, optimizer=None, scheduler=None,
 
     context = torch.enable_grad() if training else torch.no_grad()
     with context:
-        for waveform, labels in loader:
+        batches = tqdm(loader, desc=progress_desc, leave=False, dynamic_ncols=True) if progress_desc else loader
+        for waveform, labels in batches:
             waveform = waveform.to(device, non_blocking=True)
             labels = labels.to(device, non_blocking=True)
             if training:
@@ -59,6 +70,8 @@ def _run_epoch(model, loader, criterion, device, optimizer=None, scheduler=None,
             total_loss += loss.item() * labels.size(0)
             predictions.extend(logits.argmax(dim=1).detach().cpu().tolist())
             targets.extend(labels.detach().cpu().tolist())
+            if progress_desc:
+                batches.set_postfix(loss=f"{loss.item():.4f}")
 
     mean_loss = total_loss / len(loader.dataset)
     accuracy = accuracy_score(targets, predictions)
@@ -149,9 +162,22 @@ def train_and_evaluate(
 
     for epoch in range(1, train_config.epochs + 1):
         train_metrics, _, _ = _run_epoch(
-            model, train_loader, criterion, device, optimizer, scheduler, train_config.gradient_clip
+            model,
+            train_loader,
+            criterion,
+            device,
+            optimizer,
+            scheduler,
+            train_config.gradient_clip,
+            progress_desc=f"Epoch {epoch}/{train_config.epochs} [Train]",
         )
-        val_metrics, _, _ = _run_epoch(model, val_loader, criterion, device)
+        val_metrics, _, _ = _run_epoch(
+            model,
+            val_loader,
+            criterion,
+            device,
+            progress_desc=f"Epoch {epoch}/{train_config.epochs} [Val]",
+        )
         row = {"epoch": epoch, "train": train_metrics, "validation": val_metrics}
         history.append(row)
         print(
@@ -190,7 +216,9 @@ def train_and_evaluate(
 
     checkpoint = _checkpoint_load(checkpoint_path, device)
     model.load_state_dict(checkpoint["model_state_dict"])
-    test_metrics, predictions, targets = _run_epoch(model, test_loader, criterion, device)
+    test_metrics, predictions, targets = _run_epoch(
+        model, test_loader, criterion, device, progress_desc="Test"
+    )
     report = classification_report(
         targets,
         predictions,
