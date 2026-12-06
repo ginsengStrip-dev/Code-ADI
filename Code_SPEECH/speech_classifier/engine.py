@@ -2,6 +2,7 @@
 
 import json
 import random
+import csv
 from dataclasses import asdict
 from pathlib import Path
 from typing import Dict, Optional
@@ -84,6 +85,47 @@ def _checkpoint_load(path: Path, device):
         return torch.load(path, map_location=device, weights_only=False)
     except TypeError:  # compatibility with PyTorch versions before weights_only
         return torch.load(path, map_location=device)
+
+
+def _save_confusion_matrix(output_path: Path, matrix: np.ndarray, classes):
+    """Write a labeled CSV and heatmap for the test confusion matrix."""
+    csv_path = output_path / "confusion_matrix.csv"
+    with csv_path.open("w", newline="", encoding="utf-8") as file:
+        writer = csv.writer(file)
+        writer.writerow(["true/predicted", *classes])
+        for class_name, row in zip(classes, matrix):
+            writer.writerow([class_name, *row.astype(int).tolist()])
+
+    import matplotlib.pyplot as plt
+
+    figure_size = max(6.0, min(18.0, 4.0 + 0.6 * len(classes)))
+    figure, axis = plt.subplots(figsize=(figure_size, figure_size))
+    image = axis.imshow(matrix, interpolation="nearest", cmap="Blues")
+    figure.colorbar(image, ax=axis)
+    axis.set(
+        xticks=np.arange(len(classes)),
+        yticks=np.arange(len(classes)),
+        xticklabels=classes,
+        yticklabels=classes,
+        xlabel="Predicted label",
+        ylabel="True label",
+        title="Test confusion matrix",
+    )
+    plt.setp(axis.get_xticklabels(), rotation=45, ha="right", rotation_mode="anchor")
+    threshold = matrix.max() / 2 if matrix.size and matrix.max() else 0
+    for row in range(matrix.shape[0]):
+        for column in range(matrix.shape[1]):
+            axis.text(
+                column,
+                row,
+                f"{int(matrix[row, column])}",
+                ha="center",
+                va="center",
+                color="white" if matrix[row, column] > threshold else "black",
+            )
+    figure.tight_layout()
+    figure.savefig(output_path / "confusion_matrix.png", dpi=200, bbox_inches="tight")
+    plt.close(figure)
 
 
 def train_and_evaluate(
@@ -228,6 +270,7 @@ def train_and_evaluate(
         zero_division=0,
     )
     matrix = confusion_matrix(targets, predictions, labels=list(range(len(classes))))
+    _save_confusion_matrix(output_path, matrix, classes)
     results = {
         "model": key,
         "best_epoch": best_epoch,

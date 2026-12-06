@@ -58,7 +58,7 @@ Run `python -m speech_classifier --help` to see feature, optimization, model-siz
 
 CNN-BiLSTM names select bidirectional recurrence, while CNN-LSTM names select unidirectional recurrence. MFCC CNN-LSTM variants use MFCC, delta, and delta-delta channels. Plain MFCC-CNN uses one MFCC channel. Mel and log-mel inputs use 64 bins by default.
 
-Each run writes `best_model.pth`, `training_history.json`, and `test_metrics.json` to `runs/<model>/` by default. Override that location with `--output-dir`. The checkpoint stores the model name, class mapping, and configurations used to build the model.
+Each run writes `best_model.pth`, `training_history.json`, and `test_metrics.json` to `runs/<model>/` by default. It also saves the test confusion matrix as `confusion_matrix.csv` and a labeled heatmap as `confusion_matrix.png`. Override the run location with `--output-dir`. The checkpoint stores the model name, class mapping, and configurations used to build the model.
 
 ## Pretrained encoders
 
