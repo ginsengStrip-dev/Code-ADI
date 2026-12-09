@@ -1,4 +1,4 @@
-"""Configuration shared by audio front ends, models, and the CLI."""
+
 
 from dataclasses import dataclass
 from typing import Optional

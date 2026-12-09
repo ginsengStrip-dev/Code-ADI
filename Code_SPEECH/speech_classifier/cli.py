@@ -1,4 +1,4 @@
-"""Command-line interface for training any registered architecture."""
+
 
 import argparse
 from pathlib import Path
